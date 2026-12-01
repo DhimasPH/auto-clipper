@@ -203,3 +203,40 @@ def test_missing_repick_source_offers_a_new_project():
     assert [(a["id"], a["label"], a["label_en"]) for a in info["actions"]] == [
         ("new_project", "Buat proyek baru", "Start a new project"),
     ]
+
+
+SSL_CODES = {"SSL_CONNECTION_FAILED"}
+
+
+@pytest.mark.parametrize("code", sorted(SSL_CODES))
+def test_ssl_codes_have_plain_text_in_both_languages(code):
+    assert code in ERROR_CODES
+    test_every_code_has_plain_text_in_both_languages(code)
+
+
+def test_ssl_connection_failed_offers_resume():
+    info = AppError("SSL_CONNECTION_FAILED").to_dict()
+    assert [a["id"] for a in info["actions"]] == ["resume"]
+
+
+@pytest.mark.parametrize("exc_factory", [
+    lambda: __import__("ssl").SSLError(
+        1, "[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] decryption failed or bad record mac (_ssl.c:2580)"
+    ),
+    lambda: __import__("httpx").ReadError(
+        "[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] decryption failed or bad record mac (_ssl.c:2580)"
+    ),
+    lambda: Exception("[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1000)"),
+    lambda: Exception(
+        "ERROR: unable to download video data: [SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] "
+        "decryption failed or bad record mac (_ssl.c:2580)"
+    ),
+])
+def test_ssl_errors_map_to_ssl_connection_failed(exc_factory):
+    exc = exc_factory()
+    app_err = to_app_error(exc)
+    dl_err = classify_download_error(exc)
+    assert app_err.code == "SSL_CONNECTION_FAILED"
+    assert dl_err.code == "SSL_CONNECTION_FAILED"
+    assert str(exc) in app_err.to_dict()["technical"]
+
