@@ -316,5 +316,168 @@ def test_transcribe_with_faster_whisper_cuda_dll_fallback_to_cpu():
         assert mock_cpu_model.transcribe.call_count == 1
 
 
+def test_is_transient_recognizes_ssl_stream_and_httpx_errors():
+    import ssl
+    import httpx
+    from backend.ai_utils import _is_transient
+
+    assert _is_transient(
+        ssl.SSLError(1, "[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] decryption failed or bad record mac (_ssl.c:2580)")
+    ) is True
+    assert _is_transient(
+        httpx.ReadError("[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] decryption failed or bad record mac (_ssl.c:2580)")
+    ) is True
+    assert _is_transient(httpx.WriteError("write failed")) is True
+    assert _is_transient(httpx.RemoteProtocolError("peer closed connection")) is True
+    assert _is_transient(
+        Exception("[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol")
+    ) is True
+
+    assert _is_transient(
+        ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+    ) is False
+    assert _is_transient(
+        Exception("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+    ) is False
+
+
+def test_with_retry_calls_on_retry_and_recovers_from_ssl_read_error():
+    import httpx
+    from backend.ai_utils import _with_retry
+
+    calls = {"n": 0, "retried": []}
+
+    def fn():
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise httpx.ReadError(
+                "[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] decryption failed or bad record mac (_ssl.c:2580)"
+            )
+        return "ok"
+
+    with patch("backend.ai_utils.time.sleep"):
+        res = _with_retry(fn, attempts=4, base_delay=0.01, on_retry=lambda e: calls["retried"].append(e))
+
+    assert res == "ok"
+    assert calls["n"] == 3
+    assert len(calls["retried"]) == 2
+
+
+def test_transcribe_with_faster_whisper_retries_ssl_error_and_resets_hf_session():
+    import httpx
+    from backend.ai_utils import transcribe_with_faster_whisper
+
+    mock_seg = MagicMock()
+    mock_seg.start = 0.0
+    mock_seg.end = 2.0
+    mock_seg.text = "Recovered text"
+    mock_seg.words = []
+
+    mock_model = MagicMock()
+    mock_model.transcribe.return_value = ([mock_seg], MagicMock())
+    mock_model.model.device = "cuda"
+
+    seen_calls = []
+
+    def model_factory(model_size, device="auto", compute_type="default"):
+        seen_calls.append((model_size, device))
+        if len(seen_calls) < 3:
+            raise httpx.ReadError(
+                "[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] decryption failed or bad record mac (_ssl.c:2580)"
+            )
+        return mock_model
+
+    with patch("faster_whisper.WhisperModel", side_effect=model_factory), \
+         patch("backend.ai_utils._reset_hf_http_session") as mock_reset, \
+         patch("backend.ai_utils.time.sleep"):
+        res = transcribe_with_faster_whisper("dummy.mp3", karaoke=False, model_size="medium")
+
+    assert "Recovered text" in res
+    assert seen_calls == [("medium", "auto"), ("medium", "auto"), ("medium", "auto")]
+    assert mock_reset.call_count == 2
+
+
+def test_transcribe_with_faster_whisper_ssl_exhausted_does_not_fallback_to_cpu_or_small():
+    import httpx
+    import pytest
+    from backend.ai_utils import transcribe_with_faster_whisper
+
+    seen_calls = []
+
+    def model_factory(model_size, device="auto", compute_type="default"):
+        seen_calls.append((model_size, device))
+        raise httpx.ReadError(
+            "[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] decryption failed or bad record mac (_ssl.c:2580)"
+        )
+
+    with patch("faster_whisper.WhisperModel", side_effect=model_factory), \
+         patch("backend.ai_utils._reset_hf_http_session") as mock_reset, \
+         patch("backend.ai_utils.time.sleep"):
+        with pytest.raises(httpx.ReadError):
+            transcribe_with_faster_whisper("dummy.mp3", karaoke=False, model_size="medium")
+
+    assert seen_calls == [("medium", "auto")] * 4
+    assert all(device == "auto" and size == "medium" for size, device in seen_calls)
+    assert mock_reset.call_count == 3
+
+
+def test_download_whisper_model_retries_ssl_error_and_resets_hf_session():
+    import httpx
+    from backend.ai_utils import download_whisper_model
+
+    calls = {"n": 0}
+
+    def dl_side_effect(model_name):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise httpx.ReadError(
+                "[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] decryption failed or bad record mac (_ssl.c:2580)"
+            )
+        return "C:/fake/path/medium"
+
+    with patch("faster_whisper.download_model", side_effect=dl_side_effect), \
+         patch("backend.ai_utils._reset_hf_http_session") as mock_reset, \
+         patch("backend.ai_utils.time.sleep"):
+        res = download_whisper_model("medium")
+
+    assert res == {"status": "success", "model": "medium", "path": "C:/fake/path/medium"}
+    assert calls["n"] == 2
+    assert mock_reset.call_count == 1
+
+
+def test_process_with_gemini_recreates_client_on_ssl_retry(tmp_path):
+    import httpx
+    from backend.ai_utils import process_with_gemini
+
+    video_file = tmp_path / "clip.mp4"
+    video_file.write_bytes(b"video")
+
+    client1 = MagicMock()
+    client1.files.upload.side_effect = httpx.ReadError(
+        "[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC] decryption failed or bad record mac (_ssl.c:2580)"
+    )
+
+    uploaded = MagicMock()
+    uploaded.state.name = "ACTIVE"
+    uploaded.name = "files/abc"
+    gen_resp = MagicMock()
+    gen_resp.text = '{"highlights": [{"start_time": "00:00:01.000", "end_time": "00:00:25.000", "description_en": "x", "description_id": "y"}]}'
+
+    client2 = MagicMock()
+    client2.files.upload.return_value = uploaded
+    client2.models.generate_content.return_value = gen_resp
+
+    with patch("backend.ai_utils.genai.Client", side_effect=[client1, client2]) as mock_client_cls, \
+         patch("backend.video_utils.extract_audio", return_value=str(tmp_path / "clip_audio.mp3")), \
+         patch("backend.ai_utils.transcribe_with_faster_whisper", return_value={"words": [], "segments": [{"start": 0.0, "end": 2.0, "text": "hi"}]}), \
+         patch("backend.ai_utils.time.sleep"):
+        res = process_with_gemini(str(video_file), "fake-key")
+
+    assert mock_client_cls.call_count == 2
+    client1.close.assert_called_once()
+    assert len(res["highlights"]) == 1
+
+
+
 
 

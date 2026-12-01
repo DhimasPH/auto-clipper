@@ -1,6 +1,7 @@
 import json
 import os
 import random
+import ssl
 import time
 from backend._lazy import LazyAttr, LazyModule
 from datetime import datetime as _dt, timezone as _tz
@@ -27,8 +28,49 @@ _TRANSIENT_MARKERS = (
     "getaddrinfo failed", "connecterror", "connectionerror",
     "connection error", "name resolution", "host is unreachable",
     "socket.gaierror", "network is unreachable", "connection aborted",
-    "connection reset"
+    "connection reset",
+    "decryption_failed_or_bad_record_mac", "bad record mac",
+    "unexpected_eof_while_reading", "eof occurred in violation of protocol",
+    "record layer failure", "wrong_version_number", "remoteprotocolerror",
+    "server disconnected", "incomplete read", "broken pipe",
+    "readerror", "writeerror",
 )
+
+
+def _iter_exc_chain(err: BaseException):
+    seen = set()
+    cur = err
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        yield cur
+        cur = cur.__cause__ if cur.__cause__ is not None else cur.__context__
+
+
+def _is_cert_verify_error(err: BaseException) -> bool:
+    for cur in _iter_exc_chain(err):
+        if isinstance(cur, ssl.SSLCertVerificationError):
+            return True
+        if "certificate_verify_failed" in str(cur).lower():
+            return True
+    return False
+
+
+_TRANSIENT_HTTPX_CLASS_NAMES = {
+    "NetworkError", "ReadError", "WriteError", "ConnectError",
+    "RemoteProtocolError", "TimeoutException",
+}
+
+
+def _is_transient_transport_error(err: BaseException) -> bool:
+    if _is_cert_verify_error(err):
+        return False
+    for cur in _iter_exc_chain(err):
+        if isinstance(cur, (ssl.SSLError, TimeoutError, ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
+            return True
+        if type(cur).__module__.startswith(("httpx", "httpcore")):
+            if any(c.__name__ in _TRANSIENT_HTTPX_CLASS_NAMES for c in type(cur).__mro__):
+                return True
+    return False
 
 
 def _is_transient(err) -> bool:
@@ -58,15 +100,21 @@ def _is_transient(err) -> bool:
     # gateways (e.g. livrouter) wrap this in a 503, so check before markers.
     if "model_not_found" in msg or "no available channel" in msg or "does not exist" in msg:
         return False
+
+    if _is_cert_verify_error(err):
+        return False
         
     # If we haven't hit a hard failure above, check if the code or message indicates a transient error.
     if code == 429 or (code is not None and 500 <= code < 600):
+        return True
+
+    if _is_transient_transport_error(err):
         return True
         
     return any(marker in msg for marker in _TRANSIENT_MARKERS)
 
 
-def _with_retry(fn, attempts: int = 4, base_delay: float = 2.0, is_cancelled = None):
+def _with_retry(fn, attempts: int = 4, base_delay: float = 2.0, is_cancelled = None, on_retry = None):
     """Call ``fn`` with exponential backoff on transient API errors."""
     for i in range(attempts):
         if is_cancelled and is_cancelled():
@@ -78,6 +126,11 @@ def _with_retry(fn, attempts: int = 4, base_delay: float = 2.0, is_cancelled = N
                 raise RuntimeError("Cancelled by user")
             if not _is_transient(e) or i == attempts - 1:
                 raise
+            if on_retry is not None:
+                try:
+                    on_retry(e)
+                except Exception:
+                    pass
             delay = base_delay * (2 ** i) + random.uniform(0, 0.5)
             from backend.logger import log_app
             msg = getattr(e, "message", None) or str(e)
@@ -512,6 +565,40 @@ def get_whisper_status() -> dict:
     }
 
 
+def _reset_hf_http_session() -> None:
+    """Close huggingface_hub's shared HTTP client so retries open a fresh TLS socket."""
+    try:
+        from huggingface_hub.utils import close_session
+        close_session()
+    except Exception:
+        pass
+
+
+def _is_network_or_ssl_error(err: BaseException) -> bool:
+    if _is_cert_verify_error(err) or _is_transient_transport_error(err):
+        return True
+    msg = str(err).lower()
+    return any(k in msg for k in ("ssl", "bad record mac", "decryption_failed"))
+
+
+def _reset_genai_client(client_box: list, api_key: str):
+    """Close the old Gemini client (if supported) and build a fresh one with a clean TLS pool."""
+    if client_box:
+        old = client_box[0]
+        try:
+            close_fn = getattr(old, "close", None)
+            if callable(close_fn):
+                close_fn()
+        except Exception:
+            pass
+    new_client = genai.Client(api_key=api_key)
+    if client_box:
+        client_box[0] = new_client
+    else:
+        client_box.append(new_client)
+    return new_client
+
+
 def download_whisper_model(model_name: str) -> dict:
     """Download a Faster-Whisper model into local HuggingFace cache."""
     valid_ids = [m["id"] for m in SUPPORTED_WHISPER_MODELS]
@@ -520,11 +607,16 @@ def download_whisper_model(model_name: str) -> dict:
     
     from faster_whisper import download_model
     try:
-        path = download_model(model_name)
+        path = _with_retry(
+            lambda: download_model(model_name),
+            attempts=4,
+            base_delay=2.0,
+            on_retry=lambda _e: _reset_hf_http_session(),
+        )
         return {"status": "success", "model": model_name, "path": path}
     except Exception as e:
         err_msg = str(e)
-        if any(w in err_msg.lower() for w in ["connect", "connection", "timeout", "offline", "resolve"]):
+        if _is_network_or_ssl_error(e) or any(w in err_msg.lower() for w in ["connect", "connection", "timeout", "offline", "resolve", "ssl", "bad record mac", "decryption_failed"]):
             raise RuntimeError(f"Gagal mengunduh model Whisper '{model_name}'. Pastikan koneksi internet aktif dan stabil.")
         raise RuntimeError(f"Gagal mengunduh model Whisper '{model_name}': {err_msg}")
 
@@ -626,11 +718,20 @@ def _transcribe_with_faster_whisper(audio_path: str, karaoke: bool, is_cancelled
             segs.append(segment)
         return segs
 
+    def _load_whisper_model(name: str, device: str):
+        return _with_retry(
+            lambda: WhisperModel(name, device=device, compute_type="default"),
+            attempts=4,
+            base_delay=2.0,
+            is_cancelled=is_cancelled,
+            on_retry=lambda _e: _reset_hf_http_session(),
+        )
+
     # Let faster-whisper automatically choose GPU if available, else fallback to CPU.
     # Also gracefully fallback to vad_filter=False if ONNX VAD model fails to load.
     segments = None
     try:
-        model = WhisperModel(selected_model, device="auto", compute_type="default")
+        model = _load_whisper_model(selected_model, device="auto")
         timing["whisper_device"] = _whisper_device(model)
         try:
             segments = _run_transcription(model, vad=True)
@@ -644,15 +745,21 @@ def _transcribe_with_faster_whisper(audio_path: str, karaoke: bool, is_cancelled
     except Exception as e:
         if is_cancelled and is_cancelled():
             raise
+        if _is_network_or_ssl_error(e):
+            raise
         if _is_cuda_dll_error(e):
             log_app(f"CUDA/cuBLAS library missing or GPU unavailable ({e}). Gracefully falling back to CPU transcription.")
         else:
             log_error("ai_utils.transcribe_local_whisper", f"Warning: GPU/Auto Transcription failed ({e}). Falling back to CPU.")
         try:
-            model = WhisperModel(selected_model, device="cpu", compute_type="default")
+            model = _load_whisper_model(selected_model, device="cpu")
         except Exception as e_cpu:
+            if is_cancelled and is_cancelled():
+                raise
+            if _is_network_or_ssl_error(e_cpu):
+                raise
             log_error("ai_utils.transcribe_local_whisper", f"Warning: Failed to load {selected_model} on CPU ({e_cpu}). Falling back to default 'small' model.")
-            model = WhisperModel("small", device="cpu", compute_type="default")
+            model = _load_whisper_model("small", device="cpu")
         timing["whisper_device"] = "cpu"
         
         try:
@@ -710,7 +817,7 @@ def process_with_gemini(file_path: str, api_key: str, karaoke: bool = False, ext
     if model_name.startswith("models/"):
         model_name = model_name[7:]
     
-    client = genai.Client(api_key=api_key)
+    client_box = [genai.Client(api_key=api_key)]
 
     base, _ = os.path.splitext(file_path)
     audio_path = base + "_audio.mp3"
@@ -732,14 +839,24 @@ def process_with_gemini(file_path: str, api_key: str, karaoke: bool = False, ext
 
     with stage("ai_analysis"):
         if is_cancelled and is_cancelled(): raise Exception("Cancelled by user")
-        video_file = _with_retry(lambda: client.files.upload(file=file_path), attempts=8, is_cancelled=is_cancelled)
+        video_file = _with_retry(
+            lambda: client_box[0].files.upload(file=file_path),
+            attempts=8,
+            is_cancelled=is_cancelled,
+            on_retry=lambda _e: _reset_genai_client(client_box, api_key),
+        )
 
         while video_file.state.name == "PROCESSING":
             for _ in range(10):
                 if is_cancelled and is_cancelled(): raise Exception("Cancelled by user")
                 time.sleep(0.2)
             if is_cancelled and is_cancelled(): raise Exception("Cancelled by user")
-            video_file = _with_retry(lambda: client.files.get(name=video_file.name), attempts=8, is_cancelled=is_cancelled)
+            video_file = _with_retry(
+                lambda: client_box[0].files.get(name=video_file.name),
+                attempts=8,
+                is_cancelled=is_cancelled,
+                on_retry=lambda _e: _reset_genai_client(client_box, api_key),
+            )
 
         if video_file.state.name == "FAILED":
             raise Exception("Gemini failed to process the video.")
@@ -755,13 +872,17 @@ def process_with_gemini(file_path: str, api_key: str, karaoke: bool = False, ext
         )
 
         if is_cancelled and is_cancelled(): raise Exception("Cancelled by user")
-        response = _with_retry(lambda: client.models.generate_content(
-            model=model_name,
-            contents=[video_file, prompt],
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
+        response = _with_retry(
+            lambda: client_box[0].models.generate_content(
+                model=model_name,
+                contents=[video_file, prompt],
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                ),
             ),
-        ), is_cancelled=is_cancelled)
+            is_cancelled=is_cancelled,
+            on_retry=lambda _e: _reset_genai_client(client_box, api_key),
+        )
 
         response_text = response.text
         log_ai("gemini", model_name, prompt, response_text)
