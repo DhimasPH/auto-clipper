@@ -1,7 +1,7 @@
 {
   "name": "auto-clipper",
   "private": true,
-  "version": "1.19.2",
+  "version": "1.19.3",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {

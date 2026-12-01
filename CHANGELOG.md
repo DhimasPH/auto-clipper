@@ -2,6 +2,11 @@
 
 Semua perubahan yang signifikan pada proyek ini akan didokumentasikan di file ini.
 
+## [1.19.3] - 2026-12-01
+
+### Fixed
+- **Gagal acak `[SSL: DECRYPTION_FAILED_OR_BAD_RECORD_MAC]` yang tampil sebagai `UNKNOWN`.** Unduh/muat model Whisper (`huggingface_hub`) dan panggilan Gemini API (`google-genai`) kini otomatis mencoba ulang dengan koneksi TLS baru saat terjadi gangguan stream SSL/TLS transien tanpa salah jatuh ke CPU atau model `small`. Jika gangguan koneksi aman tetap berlanjut (misalnya karena jaringan tidak stabil, VPN/proxy, atau pemindai HTTPS antivirus), aplikasi kini menampilkan pesan jelas (`SSL_CONNECTION_FAILED`) dengan tombol **Lanjutkan**.
+
 ## [1.19.2] - 2026-11-26
 
 ### Fixed
