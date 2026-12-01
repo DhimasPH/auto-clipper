@@ -2311,16 +2311,27 @@ def _run_resume_job(job_id: str):
             if job["provider"].startswith("gemini"):
                 from google import genai
                 from google.genai import types
-                from backend.ai_utils import _with_retry, HIGHLIGHT_GUIDANCE, SOCIAL_PROMPT_TEMPLATE, _get_user_datetime_context, _parse_highlights
-                client = genai.Client(api_key=job["api_key"])
+                from backend.ai_utils import _with_retry, _reset_genai_client, HIGHLIGHT_GUIDANCE, SOCIAL_PROMPT_TEMPLATE, _get_user_datetime_context, _parse_highlights
+                api_key = job["api_key"]
+                client_box = [genai.Client(api_key=api_key)]
                 model_name = job.get("model")
                 with stage("ai_analysis"):
                 
-                    video_file = _with_retry(lambda: client.files.upload(file=source_video), attempts=8)
+                    video_file = _with_retry(
+                        lambda: client_box[0].files.upload(file=source_video),
+                        attempts=8,
+                        is_cancelled=is_cancelled,
+                        on_retry=lambda _e: _reset_genai_client(client_box, api_key),
+                    )
                     while video_file.state.name == "PROCESSING":
                         if is_cancelled(): raise Exception("Cancelled by user")
                         time.sleep(2)
-                        video_file = _with_retry(lambda: client.files.get(name=video_file.name), attempts=8)
+                        video_file = _with_retry(
+                            lambda: client_box[0].files.get(name=video_file.name),
+                            attempts=8,
+                            is_cancelled=is_cancelled,
+                            on_retry=lambda _e: _reset_genai_client(client_box, api_key),
+                        )
                 
                     prompt = (
                         "Watch this video and read the following accurate transcript. "
@@ -2328,11 +2339,15 @@ def _run_resume_job(job_id: str):
                         f"{SOCIAL_PROMPT_TEMPLATE.format(datetime_context=_get_user_datetime_context())}\n\n"
                         f"Transcript:\n{transcript_text}"
                     )
-                    response = _with_retry(lambda: client.models.generate_content(
-                        model=model_name,
-                        contents=[video_file, prompt],
-                        config=types.GenerateContentConfig(response_mime_type="application/json")
-                    ))
+                    response = _with_retry(
+                        lambda: client_box[0].models.generate_content(
+                            model=model_name,
+                            contents=[video_file, prompt],
+                            config=types.GenerateContentConfig(response_mime_type="application/json")
+                        ),
+                        is_cancelled=is_cancelled,
+                        on_retry=lambda _e: _reset_genai_client(client_box, api_key),
+                    )
                     highlights = _parse_highlights(response.text)
             else:
                 base_url = None

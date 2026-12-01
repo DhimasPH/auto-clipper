@@ -10,6 +10,7 @@ backend stores in ``job["error_info"]``:
 The raw exception text goes in ``technical`` only.
 """
 import errno
+import ssl
 
 _ACTIONS = {
     "upload_cookies": ("Unggah cookies.txt", "Upload cookies.txt"),
@@ -368,6 +369,21 @@ ERROR_CODES = {
         ),
         "actions": ["upload_cookies"],
     },
+    "SSL_CONNECTION_FAILED": {
+        "title": "Koneksi aman terganggu",
+        "message": (
+            "Koneksi internet ke server terputus di tengah jalan karena gangguan jalur aman. "
+            "Ini biasanya terjadi saat jaringan kurang stabil, memakai VPN atau proxy, atau ada fitur pemindai HTTPS dari antivirus. "
+            "Matikan sementara VPN atau pemindai HTTPS antivirus, atau coba ganti jaringan, lalu tekan Lanjutkan."
+        ),
+        "title_en": "Secure connection was interrupted",
+        "message_en": (
+            "The connection to the server dropped mid-transfer because the secure link was disrupted. "
+            "This usually happens on an unstable network, with a VPN or proxy, or when antivirus software scans HTTPS traffic. "
+            "Turn off any VPN or antivirus HTTPS scanning for a moment, or try another network, then press Resume."
+        ),
+        "actions": ["resume"],
+    },
     "UNKNOWN": {
         "title": "Proses gagal",
         "message": (
@@ -431,6 +447,29 @@ _AI_KEY = (
     "incorrect api key", "invalid api key", "api key not valid", "api_key_invalid", "invalid_api_key",
     "invalid x-api-key", "invalid authentication", "api key is invalid",
 )
+_SSL_ERROR = (
+    "decryption_failed_or_bad_record_mac",
+    "bad record mac",
+    "unexpected_eof_while_reading",
+    "eof occurred in violation of protocol",
+    "record layer failure",
+    "sslv3_alert_",
+    "tlsv1_alert_",
+    "certificate_verify_failed",
+    "ssl: ",
+    "(_ssl.c:",
+)
+
+
+def _is_ssl_exception(exc: BaseException) -> bool:
+    seen = set()
+    cur = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, ssl.SSLError):
+            return True
+        cur = cur.__cause__ if cur.__cause__ is not None else cur.__context__
+    return False
 
 
 def _has(text: str, needles) -> bool:
@@ -458,6 +497,8 @@ def classify_download_error(exc: BaseException) -> AppError:
         return _wrap("VIDEO_UNAVAILABLE", exc)
     if _has(text, _SIGNIN):
         return _wrap("YT_SIGNIN_REQUIRED", exc)
+    if _is_ssl_exception(exc) or _has(text, _SSL_ERROR):
+        return _wrap("SSL_CONNECTION_FAILED", exc)
     return _wrap("UNKNOWN", exc)
 
 
