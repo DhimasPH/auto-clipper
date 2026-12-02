@@ -163,4 +163,4 @@ Status per task dan angka tes: `tasks/sp2-ledger.md`. Rentang commit di bawah di
 - [ ] T4.x Riwayat memperbarui daftar sendiri selama ada proyek berjalan (minor SP2 T13 yang ditunda ke gelombang 2)
 - [ ] SP4 gelombang 1 Task 7: dokumen (README, tutorial Colab + notebook, panduan, CHANGELOG, AGENTS.md, ADR-016), verifikasi penuh, cek browser. Menunggu review Task 7.
 - [ ] SP4 gelombang 1 review menyeluruh (`113f8f6..HEAD`) + satu gelombang perbaikan + re-review, lalu `feat/sp3-lightweight` dimajukan ke `feat/sp4-wave1` atas permintaan pemilik.
-- [~] SP4 lanjutan G0 perbaikan font dan efek subtitle (`fix/g0-subtitle-fonts`, Task 1–6 selesai; menunggu review menyeluruh G0 dan daftar cek pemilik di `tasks/sp4-g0-ledger.md`).
+- [x] SP4 lanjutan G0 perbaikan font dan efek subtitle (`fix/g0-subtitle-fonts`, `53ad8bd..85df932`, whole-G0 review **Approved** `b521dfc3`; daftar cek pemilik Colab/installer/zip di `tasks/sp4-g0-ledger.md` `[!]`).

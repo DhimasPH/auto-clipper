@@ -17,7 +17,7 @@ BASE: `53ad8bd`
 - Task 3: **Approved** (`7a4f8f1..b29af6f`, reviewer `1fa35642`) · `test_font_render.py` 17/17 + `test_font_registry.py` 11/11 passed; penuh `pytest` 1171 passed, 7 skipped. Temuan nyata: `ass_fontsdir_value()` dengan `\\\\:` gagal di FFmpeg Windows saat berada di dalam `fontsdir='...'`; diperbaiki ke `\:` dan `'\\\''`. Minor (deferred): uji path bertanda kutip/spasi untuk `ass_fontsdir_value()`, `encoding="utf-8"` & `returncode == 0` di `test_font_render.py`.
 - Task 4: **Approved** (`b29af6f..812f38b`, reviewer `00e56d90`) · Vitest 552 passed (82 file), `oxlint` 0 error (19 warning lama), `npm run build` & `build:cloud` OK, `dist/assets` 15 `.ttf`. Minor (deferred): runtime guard pada `FILE_URLS` di `src/lib/fonts.ts` (sudah dijaga `fonts.test.ts`).
 - Task 5: **Approved** (`812f38b..20ac8e0`, reviewer `8d569c50`) · `test_subtitle_render.py` 16/16 passed (+2 karaoke zoom tests), Vitest 553 passed (82 file). Catatan perilaku: konfigurasi tersimpan tidak dimigrasi otomatis (pengguna tekan Podcast lagi atau nyalakan "Efek membesar"). Minor (deferred): tes tombol preset Podcast langsung pada DOM `<SubtitleConfigControls />` di `SubtitleConfigControls.test.tsx`.
-- Task 6: implemented (`20ac8e0..HEAD`, awaiting whole-G0 review) · `.agents/AGENTS.md` (D.13, G.6, bagian 3), `CHANGELOG.md` (`## Belum dirilis`), verifikasi penuh, dan cek browser Edge headless.
+- Task 6: **Approved** (`20ac8e0..85df932`, tercakup di whole-G0 review `b521dfc3`) · `.agents/AGENTS.md` (D.13, G.6, bagian 3), `CHANGELOG.md` (`## Belum dirilis`), verifikasi penuh, dan cek browser Edge headless.
 
 ## Rulings
 - **Label saklar zoom di `CHANGELOG.md`**: Plan menulis `"Efek membesar"`, sedangkan label nyata di `src/locales/id.json:311` (`subtitle_custom.animation_pop`) adalah `"Kata membesar sesaat"`. CHANGELOG memakai label nyata di UI agar pengguna menemukannya langsung; rencana tidak diubah.
@@ -41,4 +41,4 @@ BASE: `53ad8bd`
 3. **Auto Clipper Web (zip dari CI PR)**: sama seperti nomor 2.
 
 ## Whole-G0 review
-- Pending (`53ad8bd..HEAD`).
+- **Approved** (`53ad8bd..85df932`, reviewer `b521dfc3`): 0 Critical, 0 Important. Minor (deferred): unit test `ass_fontsdir_value()` untuk spasi/tanda kutip, `encoding="utf-8"` & `returncode == 0` di `test_font_render.py`, normalisasi nilai `font_weight` selain `"bold"`/`"normal"` di `crop_utils.py`, pembersihan lisensi yatim di `build_fonts.py` + asersi `reg["source"]` di `test_font_registry.py`, dan klik DOM tombol preset Podcast di `SubtitleConfigControls.test.tsx`.
