@@ -385,6 +385,20 @@ Tidak lolos: G5 dibatalkan, dicatat di ledger, semua template tetap native.
 - Pratinjau Studio memakai `@remotion/player` sebagai chunk lazy yang hanya dimuat bila add-on terpasang.
 - Pengguna tidak pernah melihat atau mengedit kode komposisi; mereka hanya mengisi props (teks, warna, logo) lewat UI.
 
+### 11.4 Remotion Agent Skills untuk AI yang mengerjakan G5 (keputusan pemilik 2026-12-02)
+
+- AI yang menulis kode Remotion (spike G5, komposisi template, pemanggilan render, `@remotion/player` di Studio) **wajib memakai** [remotion-dev/skills](https://github.com/remotion-dev/skills): Agent Skills resmi Remotion (format SKILL.md, mendukung Claude Code, Codex, Cursor).
+- Skill yang relevan:
+  - `remotion-markup`: komposisi, animasi, tipografi, font, audio, timing. Dipakai untuk template teks hook, lower third, intro/outro.
+  - `remotion-render`: render dan video transparan (WebM VP9 `yuva420p` atau ProRes 4444).
+  - `remotion-saas`: menanam `<Player>` di aplikasi React dan pilihan render di Node.js.
+  - `remotion-captions`: format caption JSON (`text`, `startMs`, `endMs`, `timestampMs`, `confidence`). Dipakai bila subtitle animasi kelas atas dibuat lewat Remotion.
+  - `remotion-docs`, `remotion-license`, `remotion-upgrade`.
+- Cara pasang saat G5 dimulai: `npx skills add remotion-dev/skills`, atau `npx remotion skills add` di dalam proyek Remotion.
+- **Jangan commit isi skill ke repo.** Repo skills tidak punya file LICENSE (dicek 2026-12-02), jadi skill dipasang di mesin pengembang atau di `.claude/` yang diabaikan git, bukan ikut didistribusikan di repo MIT ini. Bila nanti repo itu memberi lisensi yang mengizinkan, keputusan ini boleh ditinjau ulang.
+- Skill adalah panduan cara menulis kode, bukan pengganti spec ini. Bila skill bertentangan dengan invarian repo (A.2 stdout, E.21 add-on terkunci SHA-256, lapisan perantara lisensi di 11.3), invarian repo yang berlaku.
+- G2 (native ASS + FFmpeg) tidak memakai Remotion. Namun template native sebaiknya dirancang dengan nama dan props yang sama dengan pasangan Remotion-nya, supaya fallback di 11.3 tinggal menukar mesin.
+
 ---
 
 ## 12. Perawatan
