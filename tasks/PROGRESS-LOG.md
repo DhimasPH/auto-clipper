@@ -799,3 +799,8 @@ Catat untuk tiap butir: berhasil atau tidak, dan di langkah mana pengguna sempat
 - Bug font Colab: dugaan kuat UI menawarkan Arial/Impact/Courier New yang tidak dibawa di `backend/fonts/` (hanya Regular), sehingga libass di Linux memakai font pengganti. Belum dibuktikan di Colab; langkah pertama rencana G0.
 - Spec disetujui pemilik (YuNet untuk dua pembicara; Remotion masuk Free License karena proyek milik perorangan). Rencana G0 ditulis: `docs/superpowers/plans/2026-11-27-sp4-g0-fonts.md` (5 task). Temuan tambahan: `backend/fonts` tidak pernah dibundel di `backend.spec`, jadi desktop dan Auto Clipper Web juga memakai font sistem; probe FFmpeg lokal: Montserrat tebal = Regular + bold tiruan.
 - Pemilik menunda eksekusi. Berikutnya: mulai dari bagian "Persiapan" rencana G0 (branch `fix/g0-subtitle-fonts` dari `docs/sp4-studio-motion-spec`), tanyakan dulu ke pemilik pilihan eksekusi (subagent per task atau langsung). Belum ada kode.
+
+## 2026-12-02 · SP4 G0: Perbaikan font dan efek subtitle
+
+- Branch `fix/g0-subtitle-fonts` dari `docs/sp4-studio-motion-spec` (`53ad8bd`). Baseline: `pytest` 1143 lulus / 7 dilewati (dengan `NO_PROXY=127.0.0.1,localhost`), Vitest 542 lulus (80 file).
+- Task 1: menambah `scripts/build_fonts.py`, `scripts/requirements-fonts.txt` (`fonttools==4.68.0`), serta membangun `backend/fonts/fonts.json`, 15 file `.ttf` statis (Regular & Bold; Anton/Bebas Neue/Permanent Marker tanpa Bold), dan 9 file lisensi dari `google/fonts` commit `5026800714d07231937d92eb4cceabf06e05d74e`; 7 `.ttf` lama dihapus; uji deterministik 2× menghasilkan SHA-256 identik; `test_font_registry.py` 5/5 lulus.

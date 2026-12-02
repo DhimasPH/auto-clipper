@@ -1,0 +1,138 @@
+{
+  "source": {
+    "repo": "google/fonts",
+    "commit": "5026800714d07231937d92eb4cceabf06e05d74e"
+  },
+  "default": "Arimo",
+  "families": [
+    {
+      "family": "Arimo",
+      "aliases": [
+        "Arial"
+      ],
+      "license": "licenses/Arimo-OFL.txt",
+      "regular": {
+        "file": "Arimo-Regular.ttf",
+        "postscript": "Arimo-Regular",
+        "sha256": "da750685a3cad4c06a597650d37db55736eb0bc65d7906bed58800893d01e14a"
+      },
+      "bold": {
+        "file": "Arimo-Bold.ttf",
+        "postscript": "Arimo-Bold",
+        "sha256": "c52b7d37e3a7b743ce33e7bb4ebf01797bf118cfa1d43112b1639a56c9d172f2"
+      }
+    },
+    {
+      "family": "Cousine",
+      "aliases": [
+        "Courier New"
+      ],
+      "license": "licenses/Cousine-OFL.txt",
+      "regular": {
+        "file": "Cousine-Regular.ttf",
+        "postscript": "Cousine-Regular",
+        "sha256": "1da22250675fc4c42fcf3a9736c44bc0570516105331443b663fd5cfbd1412fe"
+      },
+      "bold": {
+        "file": "Cousine-Bold.ttf",
+        "postscript": "Cousine-Bold",
+        "sha256": "17c8a7245156d2253531c9e529474937b09d9f641c5ae7695c5e33f22822eef4"
+      }
+    },
+    {
+      "family": "Anton",
+      "aliases": [
+        "Impact"
+      ],
+      "license": "licenses/Anton-OFL.txt",
+      "regular": {
+        "file": "Anton-Regular.ttf",
+        "postscript": "Anton-Regular",
+        "sha256": "a4ba3a92350ebb031da0cb47630ac49eb265082ca1bc0450442f4a83ab947cab"
+      },
+      "bold": null
+    },
+    {
+      "family": "Montserrat",
+      "aliases": [],
+      "license": "licenses/Montserrat-OFL.txt",
+      "regular": {
+        "file": "Montserrat-Regular.ttf",
+        "postscript": "Montserrat-Regular",
+        "sha256": "77dece99d0fa248a041cc7d31d5d99637d2785728bc72b42106d07e440468d72"
+      },
+      "bold": {
+        "file": "Montserrat-Bold.ttf",
+        "postscript": "Montserrat-Bold",
+        "sha256": "4df6f0d24692ec78e091666df09cd707cce23cb7dc0861fe1f44d08c64361963"
+      }
+    },
+    {
+      "family": "Roboto",
+      "aliases": [],
+      "license": "licenses/Roboto-OFL.txt",
+      "regular": {
+        "file": "Roboto-Regular.ttf",
+        "postscript": "Roboto-Regular",
+        "sha256": "824873895b2908f8fcf924a5ba2e1f7b33ebfc0e4f52a5b7da8cad97e10ca6a2"
+      },
+      "bold": {
+        "file": "Roboto-Bold.ttf",
+        "postscript": "Roboto-Bold",
+        "sha256": "2cff570d43fcb61f342c75d767e9efa4166a19a0654a46ea384f800030dd4264"
+      }
+    },
+    {
+      "family": "Oswald",
+      "aliases": [],
+      "license": "licenses/Oswald-OFL.txt",
+      "regular": {
+        "file": "Oswald-Regular.ttf",
+        "postscript": "Oswald-Regular",
+        "sha256": "68f2b206bc2d611ce6618e4225866734f416211d5083685ecaab24186fa3848e"
+      },
+      "bold": {
+        "file": "Oswald-Bold.ttf",
+        "postscript": "Oswald-Bold",
+        "sha256": "51fffff789cf069c1a43752df61fccaad656cd704a28ca25cdb4eef76720da85"
+      }
+    },
+    {
+      "family": "Poppins",
+      "aliases": [],
+      "license": "licenses/Poppins-OFL.txt",
+      "regular": {
+        "file": "Poppins-Regular.ttf",
+        "postscript": "Poppins-Regular",
+        "sha256": "7e65201e9b79159e2300267cc885e16c8dcef2424cdfa09a29bfb0980a94a7ba"
+      },
+      "bold": {
+        "file": "Poppins-Bold.ttf",
+        "postscript": "Poppins-Bold",
+        "sha256": "983676516167748b74de6f4771fb384c664fd913acb8b471122ecacf5da5ea6c"
+      }
+    },
+    {
+      "family": "Bebas Neue",
+      "aliases": [],
+      "license": "licenses/BebasNeue-OFL.txt",
+      "regular": {
+        "file": "BebasNeue-Regular.ttf",
+        "postscript": "BebasNeue-Regular",
+        "sha256": "08e4623805102d819f58601e46e345648846075e363b2ceb23313c2d1c83ec73"
+      },
+      "bold": null
+    },
+    {
+      "family": "Permanent Marker",
+      "aliases": [],
+      "license": "licenses/PermanentMarker-LICENSE.txt",
+      "regular": {
+        "file": "PermanentMarker-Regular.ttf",
+        "postscript": "PermanentMarker-Regular",
+        "sha256": "28f82c8a7943cb8e9d599f8554da1d4fc75dbcf69b9885ad6c0611d20c6946c5"
+      },
+      "bold": null
+    }
+  ]
+}
