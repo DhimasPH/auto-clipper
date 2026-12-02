@@ -1,7 +1,8 @@
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, ChevronDown } from "lucide-react";
 import { SubtitleConfig, DEFAULT_SUBTITLE_CONFIG, SUBTITLE_PRESETS } from "../../types/subtitle";
+import { ensureFontFaces, fontFamilies, hasBold, previewFontFamily, resolveFontFamily } from "../../lib/fonts";
 import { ChoiceButton } from "./ChoiceButton";
 import { ToggleSwitch } from "./ToggleSwitch";
 
@@ -21,7 +22,6 @@ const COLOR_PRESETS = [
   { key: "orange", value: "#FF9900" },
 ] as const;
 
-const FONTS = ["Arial", "Montserrat", "Impact", "Roboto", "Oswald", "Bebas Neue", "Courier New"];
 const SIZES = [0.8, 1.0, 1.2, 1.5];
 const STYLES = ["single_word", "karaoke", "standard"] as const;
 
@@ -105,9 +105,10 @@ export const SubtitleConfigControls: React.FC<SubtitleConfigControlsProps> = ({
   const textColor = config.text_color || "#FFFFFF";
   const outlineColor = config.outline_color || "#000000";
   const shadowColor = config.shadow_color || "#000000";
-  const fontFamily = config.font_family || "Arial";
+  const fontFamily = resolveFontFamily(config.font_family);
+  const boldAvailable = hasBold(fontFamily);
   const fontSizeScale = config.font_size_scale || 1.0;
-  const fontWeight = config.font_weight || "bold";
+  const fontWeight = boldAvailable ? config.font_weight || "bold" : "normal";
   const isItalic = !!config.italic;
   const isUppercase = config.uppercase !== undefined ? config.uppercase : true;
   const outlineWidth = config.outline_width !== undefined ? config.outline_width : 2;
@@ -117,6 +118,8 @@ export const SubtitleConfigControls: React.FC<SubtitleConfigControlsProps> = ({
   const watermarkOpacity = config.watermark_opacity !== undefined ? config.watermark_opacity : 0.5;
   const positionX = config.position_x !== undefined ? config.position_x : 50;
   const positionY = config.position_y !== undefined ? config.position_y : 85;
+
+  useEffect(() => ensureFontFaces(), []);
 
   const set = (patch: Partial<SubtitleConfig>) => onChange({ ...config, ...patch });
 
@@ -172,7 +175,7 @@ export const SubtitleConfigControls: React.FC<SubtitleConfigControlsProps> = ({
             style={{
               top: `${positionY}%`,
               left: `${positionX}%`,
-              fontFamily,
+              fontFamily: previewFontFamily(fontFamily),
               fontWeight: fontWeight === "bold" ? 700 : 400,
               fontStyle: isItalic ? "italic" : "normal",
               textTransform: isUppercase ? "uppercase" : "none",
@@ -223,11 +226,11 @@ export const SubtitleConfigControls: React.FC<SubtitleConfigControlsProps> = ({
           <div className="flex flex-col gap-2">
             <p id={`${ids}-font`} className="text-label text-text-primary">{t("subtitle_custom.font_family_label")}</p>
             <div role="group" aria-labelledby={`${ids}-font`} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {FONTS.map((font) => (
+              {fontFamilies().map((font) => (
                 <ChoiceButton
                   key={font}
                   selected={fontFamily === font}
-                  label={<span style={{ fontFamily: font }}>{font}</span>}
+                  label={<span style={{ fontFamily: previewFontFamily(font) }}>{font}</span>}
                   onClick={() => set({ font_family: font })}
                 />
               ))}
@@ -243,13 +246,17 @@ export const SubtitleConfigControls: React.FC<SubtitleConfigControlsProps> = ({
                 ))}
               </div>
             </div>
-            <div className="flex flex-col gap-2">
-              <p id={`${ids}-weight`} className="text-label text-text-primary">{t("subtitle_custom.font_weight_label")}</p>
-              <div role="group" aria-labelledby={`${ids}-weight`} className="grid grid-cols-2 gap-2">
-                <ChoiceButton selected={fontWeight === "normal"} label={t("subtitle_custom.weight_normal")} onClick={() => set({ font_weight: "normal" })} />
-                <ChoiceButton selected={fontWeight === "bold"} label={t("subtitle_custom.weight_bold")} onClick={() => set({ font_weight: "bold" })} />
+            {boldAvailable ? (
+              <div className="flex flex-col gap-2">
+                <p id={`${ids}-weight`} className="text-label text-text-primary">{t("subtitle_custom.font_weight_label")}</p>
+                <div role="group" aria-labelledby={`${ids}-weight`} className="grid grid-cols-2 gap-2">
+                  <ChoiceButton selected={fontWeight === "normal"} label={t("subtitle_custom.weight_normal")} onClick={() => set({ font_weight: "normal" })} />
+                  <ChoiceButton selected={fontWeight === "bold"} label={t("subtitle_custom.weight_bold")} onClick={() => set({ font_weight: "bold" })} />
+                </div>
               </div>
-            </div>
+            ) : (
+              <p className="text-body text-text-secondary">{t("subtitle_custom.weight_single")}</p>
+            )}
           </div>
 
           <div className="flex flex-col gap-1">

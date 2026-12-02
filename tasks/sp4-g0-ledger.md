@@ -14,7 +14,7 @@ BASE: `53ad8bd`
 ## Tasks
 - Task 1: **Approved** (`53ad8bd..d59b1c2`, reviewer `09ab5194`) · `test_font_registry.py` 5/5 passed; deterministik 2× identik; 7 `.ttf` lama dihapus, 15 `.ttf` baru + 9 lisensi + `fonts.json`. Minor (deferred): `reg["source"]` assertion di `test_font_registry.py`, orphan license check & cleanup di `build_fonts.py`, `TTFont` context manager / hapus-setelah-fetch di `build_fonts.py`.
 - Task 2: **Approved** (`d59b1c2..7a4f8f1`, reviewer `2d7d9859`) · `pytest` 1153 passed, 7 skipped (+5 di `test_font_registry.py`; `test_startup_lazy.py` 0 modul berat). Minor (deferred): unit test langsung `ass_fontsdir_value()`, letak import tengah file di `test_font_registry.py`, case-folding/clamping `font_weight` di `normalize_subtitle_config`.
-- Task 3: implemented (`7a4f8f1..HEAD`, awaiting review) · `test_font_render.py` 17/17 + `test_font_registry.py` 11/11 passed; penuh `pytest` 1171 passed, 7 skipped. Temuan nyata: `ass_fontsdir_value()` dengan `\\\\:` gagal di FFmpeg Windows saat berada di dalam `fontsdir='...'`; diperbaiki ke `\:` dan `'\\\''`.
-- Task 4: pending
+- Task 3: **Approved** (`7a4f8f1..b29af6f`, reviewer `1fa35642`) · `test_font_render.py` 17/17 + `test_font_registry.py` 11/11 passed; penuh `pytest` 1171 passed, 7 skipped. Temuan nyata: `ass_fontsdir_value()` dengan `\\\\:` gagal di FFmpeg Windows saat berada di dalam `fontsdir='...'`; diperbaiki ke `\:` dan `'\\\''`. Minor (deferred): uji path bertanda kutip/spasi untuk `ass_fontsdir_value()`, `encoding="utf-8"` & `returncode == 0` di `test_font_render.py`.
+- Task 4: implemented (`b29af6f..HEAD`, awaiting review) · Vitest 552 passed (82 file), `oxlint` 0 error (19 warning), `npm run build` & `build:cloud` OK, `dist/assets` 15 `.ttf`.
 - Task 5: pending
 - Task 6: pending
