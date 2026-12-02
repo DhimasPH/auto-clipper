@@ -5,6 +5,7 @@ from PyInstaller.utils.hooks import collect_all, copy_metadata
 
 datas = [
     ('backend/assets', 'backend/assets'),
+    ('backend/fonts', 'backend/fonts'),
 ]
 datas.extend(copy_metadata('yt-dlp'))
 binaries = []

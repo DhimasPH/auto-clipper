@@ -46,7 +46,7 @@ def test_normalize_subtitle_config():
     cfg = normalize_subtitle_config(None, legacy_style="standard")
     assert cfg["style"] == "standard"
     assert cfg["highlight_color"] == "#FFE600"
-    assert cfg["font_family"] == "Arial"
+    assert cfg["font_family"] == "Arimo"
     assert cfg["font_weight"] == "bold"
     assert cfg["font_size_scale"] == 1.0
     assert cfg["uppercase"] is False
@@ -110,7 +110,8 @@ def test_srt_to_ass_with_subtitle_config():
         "uppercase": True,
     }
     ass_text = srt_to_ass(srt_content, 1080, 1920, subtitle_config=cfg)
-    assert "Trebuchet MS" in ass_text
+    # Unknown families fall back to the registry default (SP4 spec 5.2).
+    assert "Style: Default,Arimo," in ass_text
     assert ",0,-1,0,0,100,100" in ass_text
     assert "HALO DUNIA" in ass_text
 
@@ -202,6 +203,32 @@ def test_words_to_single_word_ass_no_animation():
         "animation_pop": False,
     }
     ass_out = words_to_single_word_ass(words, 1080, 1920, clip_start=0.0, clip_end=2.0, subtitle_config=cfg)
+    assert "\\t(" not in ass_out
+
+
+def test_words_to_karaoke_ass_animation_pop_zooms_only_the_highlighted_word():
+    """Mode karaoke dengan animation_pop: kata yang disorot membesar lalu kembali, kata lain tidak."""
+    words = [
+        {"word": "Halo", "start": 0.0, "end": 0.4},
+        {"word": "dunia", "start": 0.5, "end": 0.9},
+    ]
+    cfg = {"style": "karaoke", "animation_pop": True}
+    ass_out = words_to_karaoke_ass(words, 1080, 1920, clip_start=0.0, clip_end=2.0, subtitle_config=cfg)
+    dialogues = _parse_dialogue_times(ass_out)
+    assert len(dialogues) == 2
+    zoom = r"{\t(0,50,\fscx120\fscy120)\t(50,150,\fscx100\fscy100)}"
+    for d in dialogues:
+        assert d["text"].count(zoom) == 1
+        assert r"{\fscx100\fscy100}" in d["text"]
+    # Dialog pertama menyorot "Halo": zoom muncul sebelum "Halo" dan tidak sebelum "dunia".
+    first = dialogues[0]["text"]
+    assert first.index(zoom) < first.index("Halo") < first.index("dunia")
+
+
+def test_words_to_karaoke_ass_no_animation_has_no_transform():
+    words = [{"word": "Halo", "start": 0.0, "end": 0.4}, {"word": "dunia", "start": 0.5, "end": 0.9}]
+    cfg = {"style": "karaoke", "animation_pop": False}
+    ass_out = words_to_karaoke_ass(words, 1080, 1920, clip_start=0.0, clip_end=2.0, subtitle_config=cfg)
     assert "\\t(" not in ass_out
 
 def test_words_to_standard_ass():

@@ -56,6 +56,7 @@ Panduan arsitektur, standar kode, dan aturan kerja untuk AI Agent pada repositor
 10. **Custom Subtitle Persistence Invariant**: Setiap modifikasi subtitle kustom per-klip (revisi manual) **WAJIB** disimpan jalurnya (`custom_subtitle_path`) ke dalam objek `result_clips` pada *history database*. *Endpoint* `api_get_clip_words` dan proses batch `_run_rerender_job` **WAJIB** memprioritaskan membaca `clip.get("custom_subtitle_path")` dibandingkan `metadata.get("subtitle_path")`. Hal ini menjamin revisi kata-per-kata yang dilakukan pengguna tidak tertimpa oleh transkripsi *full-video* asli saat dilakukan "Rerender All Clips".
 11. **Gaming Layout Auto-Detection & Split-Screen**: Pipeline video secara otomatis dapat mendeteksi layout *gaming* dan mendukung *vertical split-screen cropping* (memotong layar video menjadi atas dan bawah) yang disesuaikan dengan posisi subtitle.
 12. **Watermark Support**: Sistem mendukung penambahan *watermark* pada video hasil render akhir.
+13. **Font Subtitle Satu Sumber (SP4 G0)**: Daftar font hanya di `backend/fonts/fonts.json`, dibuat oleh `scripts/build_fonts.py` dari `google/fonts` yang dikunci commit-nya (file Regular dan Bold statis + lisensi). Backend memetakan nama tersimpan lewat `backend/font_registry.py` (`resolve_font_family`: Arial → Arimo, Impact → Anton, Courier New → Cousine, tak dikenal → bawaan Arimo) di `normalize_subtitle_config`, dan keluarga tanpa Bold selalu `normal`. Frontend membaca registri yang sama (`src/lib/fonts.ts`) untuk pilihan font dan `@font-face` pratinjau (nama CSS `"AC <keluarga>"`). Jangan menulis nama font di tempat lain (dijaga `src/lib/fonts.test.ts`); menambah font = ubah skrip, jalankan, commit hasilnya.
 
 ### E. Multi-Stage Resume, Job Workspaces, & Mode (AI vs Manual)
 1. Fitur retry/resume di `backend/jobs.py` tidak boleh mengunduh ulang video jika file lokal sudah tersedia.
@@ -108,7 +109,7 @@ Panduan arsitektur, standar kode, dan aturan kerja untuk AI Agent pada repositor
 3. Release manual macOS Intel x86_64 dengan bundel updater artifact dijalankan menggunakan `release-mac-intel.sh` (panduan di `docs/release-macos-intel.md`).
 4. Konfigurasi perizinan Tauri ada di `src-tauri/tauri.conf.json` dan `src-tauri/capabilities/default.json`.
 5. **NSIS Preinstall File-Lock Prevention (`hooks.nsh`)**: Installer Windows wajib mengeksekusi `taskkill` untuk semua kemungkinan proses backend dan aplikasi (`backend.exe`, `backend-x86_64-pc-windows-msvc.exe`, `Auto Clipper.exe`, `app.exe`) sebelum instalasi dimulai guna menghindari `WinError 32` file lock.
-6. **PyInstaller Dependency Collection (ADR-015)**: Konfigurasi `backend.spec` wajib mendaftarkan `backend.metadata`, `backend.addons`, serta modul stdlib pemuat dinamis add-on (`wave`, `csv`, `timeit`, `getpass`, `xml`) di `hiddenimports`, menyertakan `copy_metadata('yt-dlp')` (untuk cek versi preflight tanpa import `yt_dlp`), mempertahankan `mediapipe` di `excludes`, dan menjaga pengumpulan `cv2` selektif hanya dengan `haarcascade_frontalface_default.xml`. Paket native lain dikumpulkan selektif (tanpa `collect_all` seragam atau `mediapipe`).
+6. **PyInstaller Dependency Collection (ADR-015)**: Konfigurasi `backend.spec` wajib mendaftarkan `backend.metadata`, `backend.addons`, serta modul stdlib pemuat dinamis add-on (`wave`, `csv`, `timeit`, `getpass`, `xml`) di `hiddenimports`, menyertakan `copy_metadata('yt-dlp')` (untuk cek versi preflight tanpa import `yt_dlp`), mempertahankan `mediapipe` di `excludes`, dan menjaga pengumpulan `cv2` selektif hanya dengan `haarcascade_frontalface_default.xml`. Paket native lain dikumpulkan selektif (tanpa `collect_all` seragam atau `mediapipe`). `backend.spec` wajib membundel `('backend/fonts', 'backend/fonts')` (dijaga `test_font_registry.py`).
 7. **Tauri Dev Build Zombie Lock (Windows)**: Jika *build* Tauri gagal dengan pesan `PermissionDenied (os error 5)` atau panic pada `tauri-build` saat menjalankan `npm run tauri dev` atau `cargo run`, itu menandakan adanya *zombie sidecar process* (`backend.exe` atau `Auto Clipper.exe`) yang mengunci folder `target/debug`. Solusi wajib: Jalankan `taskkill /F /IM "backend.exe" /T` dan `taskkill /F /IM "Auto Clipper.exe" /T`, kemudian bersihkan *cache* yang *corrupt* dengan perintah `cargo clean` di dalam direktori `src-tauri` sebelum me-rebuild.
 8. **Paket Web Lokal (ADR-013)**: `.github/workflows/web-package.yml` membangun `Auto-Clipper-Web-<windows|macos-arm64|macos-x64|linux>.zip` dari `backend.spec` yang sama, `ffmpeg-static@5`, dan build UI (`npm run build -- --outDir web-ui`, karena PyInstaller menulis ke `dist/`). Susunan paket diatur `scripts/assemble_web_package.py` dan diuji `scripts/smoke_web_package.py` di CI. Skrip `.sh`/`.command` wajib berakhiran baris LF (`.gitattributes`).
 
@@ -128,6 +129,8 @@ Panduan arsitektur, standar kode, dan aturan kerja untuk AI Agent pada repositor
 - `backend/jobs.py`: Worker queue, pipeline eksekusi klip, resume/retry logic.
 - `backend/ai_utils.py`: Integrasi Whisper, model registry, prompt LLM & JSON sanitizer.
 - `backend/crop_utils.py`: Face tracking (OpenCV), generator kanvas background (`build_canvas_background_filter`), subtitle ASS anti-overlap & typography parser.
+- `backend/font_registry.py`: Registri font subtitle satu sumber dari `backend/fonts/fonts.json` (`resolve_font_family`, `has_bold`, `ass_fontsdir_value`), stdlib saja.
+- `scripts/build_fonts.py`: Skrip pengembang pembuat `backend/fonts/*.ttf`, `licenses/`, dan `fonts.json` dari commit `google/fonts` yang dikunci.
 - `backend/logger.py`: Fail-safe error logger (`backend_error.log`).
 - `backend/db.py`: SQLite database schema & repository functions, snapshot `history.db` ke pustaka dan pemulihan saat startup.
 - `backend/workspace.py`: Pemisahan work dir vs pustaka, `publish` atomik, `uploads_dir`, ruang disk.
@@ -158,6 +161,7 @@ Panduan arsitektur, standar kode, dan aturan kerja untuk AI Agent pada repositor
 - `src/locales/plainWords.test.ts`, `src/styles/contrast.test.ts`: Penjaga teks layar (kata teknis, emoji, em dash) dan kontras token warna.
 - `src/components/ui/CanvasConfigControls.tsx`: UI selector mode canvas, color picker, blur level, image picker, & zoom slider.
 - `src/components/ui/SubtitleConfigControls.tsx`: UI kontrol tipografi subtitle, preset warna, position selector, dan Live Preview simulator.
+- `src/lib/fonts.ts`: Pembaca registri font subtitle dan pembentuk `@font-face` (`"AC <keluarga>"`) untuk pratinjau UI dari `backend/fonts/fonts.json`.
 - `src/types/canvas.ts` & `src/types/subtitle.ts`: Interface TypeScript `CanvasConfig` dan `SubtitleConfig`.
 - `src/locales/`: File terjemahan bilingual (`id.json`, `en.json`).
 - `src-tauri/`: Tauri Rust backend & configuration (`tauri.conf.json`, `tauri.macos.conf.json`).
