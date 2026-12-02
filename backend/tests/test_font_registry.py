@@ -128,3 +128,8 @@ def test_ass_header_names_the_registry_family():
                      subtitle_config={"font_family": "Arial", "font_weight": "bold"})
     assert "Style: Default,Arimo," in ass
     assert "Arial" not in ass
+
+
+def test_pyinstaller_bundles_the_font_folder():
+    spec = (Path(__file__).resolve().parents[2] / "backend.spec").read_text(encoding="utf-8")
+    assert "('backend/fonts', 'backend/fonts')" in spec

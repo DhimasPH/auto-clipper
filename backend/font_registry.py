@@ -44,5 +44,7 @@ def has_bold(name: object) -> bool:
 
 
 def ass_fontsdir_value() -> str:
-    """FONTS_DIR escaped for the `fontsdir` option of FFmpeg's ass filter."""
-    return FONTS_DIR.replace("\\", "/").replace(":", "\\\\:").replace("'", "\\\\'")
+    """FONTS_DIR escaped for `fontsdir='<value>'` in FFmpeg's ass filter."""
+    # Single quotes protect spaces/commas/brackets from filtergraph parsing, while
+    # the nested option parser still splits on ':' and unescapes '\\' and '\''.
+    return FONTS_DIR.replace("\\", "/").replace(":", "\\:").replace("'", "'\\\\\\''")
