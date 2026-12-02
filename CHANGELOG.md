@@ -2,6 +2,17 @@
 
 Semua perubahan yang signifikan pada proyek ini akan didokumentasikan di file ini.
 
+## Belum dirilis
+
+### Diperbaiki
+- Font subtitle di hasil video kini selalu sama dengan pilihan dan pratinjau. Sebelumnya Arial, Impact, dan Courier New berganti diam-diam di Google Colab, dan font bawaan aplikasi tidak ikut terpasang di aplikasi desktop dan Auto Clipper Web.
+- Huruf tebal memakai file tebal asli, bukan tebal tiruan.
+- Preset Podcast kini membesarkan kata yang disorot, seperti preset Viral Pop. Pilihan Podcast yang sudah tersimpan tidak berubah sendiri: tekan tombol Podcast lagi, atau nyalakan "Kata membesar sesaat" di pengaturan lanjutan.
+
+### Diubah
+- Arial diganti Arimo, Courier New diganti Cousine, dan Impact diganti Anton (bentuk mirip, bebas dipakai). Pilihan lama di riwayat otomatis memakai penggantinya.
+- Pilihan font baru: Anton, Poppins, Permanent Marker.
+
 ## [1.19.3] - 2026-12-01
 
 ### Fixed
