@@ -78,7 +78,7 @@ export const SUBTITLE_PRESETS: Record<string, { label_key: string; config: Parti
       uppercase: false,
       outline_width: 2,
       shadow_depth: 2,
-      animation_pop: false,
+      animation_pop: true,
     },
   },
   viral_pop: {

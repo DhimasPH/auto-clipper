@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../../i18n";
 import registry from "../../../backend/fonts/fonts.json";
-import { DEFAULT_SUBTITLE_CONFIG, type SubtitleConfig } from "../../types/subtitle";
+import { DEFAULT_SUBTITLE_CONFIG, SUBTITLE_PRESETS, type SubtitleConfig } from "../../types/subtitle";
 import { SubtitleConfigControls } from "./SubtitleConfigControls";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -55,5 +55,10 @@ describe("SubtitleConfigControls fonts (SP4 spec 5.2)", () => {
     const weightLabel = [...container.querySelectorAll("p")].find((p) => p.id.endsWith("-weight"));
     expect(weightLabel).toBeUndefined();
     expect(container.textContent).toContain("Huruf ini hanya punya satu ketebalan.");
+  });
+
+  it("the Podcast preset zooms the highlighted word (animation_pop on)", () => {
+    expect(SUBTITLE_PRESETS.podcast.config.style).toBe("karaoke");
+    expect(SUBTITLE_PRESETS.podcast.config.animation_pop).toBe(true);
   });
 });

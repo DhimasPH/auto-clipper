@@ -205,6 +205,32 @@ def test_words_to_single_word_ass_no_animation():
     ass_out = words_to_single_word_ass(words, 1080, 1920, clip_start=0.0, clip_end=2.0, subtitle_config=cfg)
     assert "\\t(" not in ass_out
 
+
+def test_words_to_karaoke_ass_animation_pop_zooms_only_the_highlighted_word():
+    """Mode karaoke dengan animation_pop: kata yang disorot membesar lalu kembali, kata lain tidak."""
+    words = [
+        {"word": "Halo", "start": 0.0, "end": 0.4},
+        {"word": "dunia", "start": 0.5, "end": 0.9},
+    ]
+    cfg = {"style": "karaoke", "animation_pop": True}
+    ass_out = words_to_karaoke_ass(words, 1080, 1920, clip_start=0.0, clip_end=2.0, subtitle_config=cfg)
+    dialogues = _parse_dialogue_times(ass_out)
+    assert len(dialogues) == 2
+    zoom = r"{\t(0,50,\fscx120\fscy120)\t(50,150,\fscx100\fscy100)}"
+    for d in dialogues:
+        assert d["text"].count(zoom) == 1
+        assert r"{\fscx100\fscy100}" in d["text"]
+    # Dialog pertama menyorot "Halo": zoom muncul sebelum "Halo" dan tidak sebelum "dunia".
+    first = dialogues[0]["text"]
+    assert first.index(zoom) < first.index("Halo") < first.index("dunia")
+
+
+def test_words_to_karaoke_ass_no_animation_has_no_transform():
+    words = [{"word": "Halo", "start": 0.0, "end": 0.4}, {"word": "dunia", "start": 0.5, "end": 0.9}]
+    cfg = {"style": "karaoke", "animation_pop": False}
+    ass_out = words_to_karaoke_ass(words, 1080, 1920, clip_start=0.0, clip_end=2.0, subtitle_config=cfg)
+    assert "\\t(" not in ass_out
+
 def test_words_to_standard_ass():
     words = [
         {"word": "Halo", "start": 0.0, "end": 0.4},
