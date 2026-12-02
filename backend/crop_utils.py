@@ -12,7 +12,7 @@ from backend.stage_timer import stage
 cv2 = LazyModule("cv2")
 np = LazyModule("numpy")
 
-FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fonts')
+from backend.font_registry import FONTS_DIR, ass_fontsdir_value, has_bold, resolve_font_family
 
 _NVENC_AVAILABLE = None
 
@@ -908,15 +908,21 @@ def normalize_subtitle_config(raw_config: dict = None, legacy_style: str = "stan
     if style not in ("standard", "karaoke", "single_word"):
         style = default_style
 
+    font_family = resolve_font_family(raw_config.get("font_family"))
+    font_weight = str(raw_config.get("font_weight", "bold"))
+    if font_weight == "bold" and not has_bold(font_family):
+        # One-weight families (Anton, Bebas Neue, Permanent Marker): libass would fake bold.
+        font_weight = "normal"
+
     return {
         "style": style,
         "highlight_color": str(raw_config.get("highlight_color", "#FFE600")),
         "text_color": str(raw_config.get("text_color", "#FFFFFF")),
         "outline_color": str(raw_config.get("outline_color", "#000000")),
         "shadow_color": str(raw_config.get("shadow_color", "#000000")),
-        "font_family": str(raw_config.get("font_family", "Arial")),
+        "font_family": font_family,
         "font_size_scale": float(raw_config.get("font_size_scale", 1.0)),
-        "font_weight": str(raw_config.get("font_weight", "bold")),
+        "font_weight": font_weight,
         "italic": bool(raw_config.get("italic", False)),
         "uppercase": bool(raw_config.get("uppercase", (style in ("single_word",)))),
         "outline_width": max(1, min(5, int(raw_config.get("outline_width", 2)))),
@@ -960,7 +966,7 @@ def srt_to_ass(srt_text: str, width: int, height: int, custom_margin_v: int = No
     
     font_size, outline, shadow, margin_h, margin_v = calculate_ass_styles(width, height, custom_margin_v=custom_margin_v, subtitle_config=cfg)
 
-    font_name = cfg.get("font_family", "Arial")
+    font_name = cfg["font_family"]
     bold_val = -1 if cfg.get("font_weight") == "bold" else 0
     italic_val = -1 if cfg.get("italic") else 0
     is_uppercase = cfg.get("uppercase", False)
@@ -1067,7 +1073,7 @@ def words_to_single_word_ass(words: list, width: int, height: int, clip_start: f
     
     font_size, outline, shadow, margin_h, margin_v = calculate_ass_styles(width, height, custom_margin_v=custom_margin_v, subtitle_config=cfg)
 
-    font_name = cfg.get("font_family", "Arial")
+    font_name = cfg["font_family"]
     bold_val = -1 if cfg.get("font_weight") == "bold" else 0
     italic_val = -1 if cfg.get("italic") else 0
     ass_primary_color = hex_to_ass_style_color(cfg.get("highlight_color", "#FFE600"))
@@ -1179,7 +1185,7 @@ def words_to_karaoke_ass(words: list, width: int, height: int, clip_start: float
 
     font_size, outline, shadow, margin_h, margin_v = calculate_ass_styles(width, height, custom_margin_v=custom_margin_v, subtitle_config=cfg)
 
-    font_name = cfg.get("font_family", "Arial")
+    font_name = cfg["font_family"]
     bold_val = -1 if cfg.get("font_weight") == "bold" else 0
     italic_val = -1 if cfg.get("italic") else 0
     is_uppercase = cfg.get("uppercase", False)
@@ -1305,7 +1311,7 @@ def words_to_standard_ass(words: list, width: int, height: int, clip_start: floa
     cfg = normalize_subtitle_config(subtitle_config, legacy_style="standard")
     
     font_size, outline, shadow, margin_h, margin_v = calculate_ass_styles(width, height, custom_margin_v=custom_margin_v, subtitle_config=cfg)
-    font_name = cfg.get("font_family", "Arial")
+    font_name = cfg["font_family"]
     bold_val = -1 if cfg.get("font_weight") == "bold" else 0
     italic_val = -1 if cfg.get("italic") else 0
     is_uppercase = cfg.get("uppercase", False)
@@ -1800,7 +1806,7 @@ def crop_to_vertical(input_path: str, output_path: str, start_time: str,
             ass_name = os.path.basename(clip_ass_path).replace('\\', '/')
             # Escape colons, brackets, and quotes in the path
             escaped_ass_name = ass_name.replace(":", "\\\\:").replace("'", "\\\\'")
-            fonts_dir_escaped = FONTS_DIR.replace('\\', '/').replace(":", "\\\\:").replace("'", "\\\\'")
+            fonts_dir_escaped = ass_fontsdir_value()
             base_vf = f"{crop_filter},{scale_filter}" if crop_filter else scale_filter
             subtitle_vf = f"{base_vf},ass='{escaped_ass_name}':fontsdir='{fonts_dir_escaped}'"
 

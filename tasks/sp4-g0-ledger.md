@@ -12,8 +12,8 @@ BASE: `53ad8bd`
 - Vitest: 542 passed (80 file)
 
 ## Tasks
-- Task 1: implemented (`53ad8bd..HEAD`, awaiting review) · `test_font_registry.py` 5/5 passed; deterministik 2× identik; 7 `.ttf` lama dihapus, 15 `.ttf` baru + 9 lisensi + `fonts.json`.
-- Task 2: pending
+- Task 1: **Approved** (`53ad8bd..d59b1c2`, reviewer `09ab5194`) · `test_font_registry.py` 5/5 passed; deterministik 2× identik; 7 `.ttf` lama dihapus, 15 `.ttf` baru + 9 lisensi + `fonts.json`. Minor (deferred): `reg["source"]` assertion di `test_font_registry.py`, orphan license check & cleanup di `build_fonts.py`, `TTFont` context manager / hapus-setelah-fetch di `build_fonts.py`.
+- Task 2: implemented (`d59b1c2..HEAD`, awaiting review) · `pytest` 1153 passed, 7 skipped (+5 di `test_font_registry.py`; `test_startup_lazy.py` 0 modul berat).
 - Task 3: pending
 - Task 4: pending
 - Task 5: pending

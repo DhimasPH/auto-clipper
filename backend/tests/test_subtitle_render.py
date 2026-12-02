@@ -46,7 +46,7 @@ def test_normalize_subtitle_config():
     cfg = normalize_subtitle_config(None, legacy_style="standard")
     assert cfg["style"] == "standard"
     assert cfg["highlight_color"] == "#FFE600"
-    assert cfg["font_family"] == "Arial"
+    assert cfg["font_family"] == "Arimo"
     assert cfg["font_weight"] == "bold"
     assert cfg["font_size_scale"] == 1.0
     assert cfg["uppercase"] is False
@@ -110,7 +110,8 @@ def test_srt_to_ass_with_subtitle_config():
         "uppercase": True,
     }
     ass_text = srt_to_ass(srt_content, 1080, 1920, subtitle_config=cfg)
-    assert "Trebuchet MS" in ass_text
+    # Unknown families fall back to the registry default (SP4 spec 5.2).
+    assert "Style: Default,Arimo," in ass_text
     assert ",0,-1,0,0,100,100" in ass_text
     assert "HALO DUNIA" in ass_text
 

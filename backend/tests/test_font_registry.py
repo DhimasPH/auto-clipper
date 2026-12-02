@@ -89,3 +89,42 @@ def test_each_family_ships_its_license_file():
 def test_no_font_file_outside_the_registry():
     listed = {face["file"] for _f, _w, face in _faces()}
     assert {p.name for p in FONTS.glob("*.ttf")} == listed
+
+
+from backend import font_registry
+from backend.crop_utils import normalize_subtitle_config, srt_to_ass
+
+
+def test_old_names_map_to_their_free_lookalikes():
+    assert font_registry.resolve_font_family("Arial") == "Arimo"
+    assert font_registry.resolve_font_family("Impact") == "Anton"
+    assert font_registry.resolve_font_family("Courier New") == "Cousine"
+    assert font_registry.resolve_font_family("montserrat") == "Montserrat"
+    assert font_registry.resolve_font_family(" Bebas Neue ") == "Bebas Neue"
+
+
+def test_unknown_or_missing_family_falls_back_to_the_default():
+    for name in ("Trebuchet MS", "", None, 42):
+        assert font_registry.resolve_font_family(name) == "Arimo"
+
+
+def test_bold_is_known_per_family():
+    assert font_registry.has_bold("Montserrat") is True
+    assert font_registry.has_bold("Impact") is False
+    assert font_registry.has_bold("Bebas Neue") is False
+
+
+def test_normalized_config_only_carries_registry_fonts():
+    assert normalize_subtitle_config(None)["font_family"] == "Arimo"
+    cfg = normalize_subtitle_config({"font_family": "Impact", "font_weight": "bold"})
+    assert cfg["font_family"] == "Anton"
+    assert cfg["font_weight"] == "normal"
+    cfg = normalize_subtitle_config({"font_family": "Montserrat", "font_weight": "bold"})
+    assert (cfg["font_family"], cfg["font_weight"]) == ("Montserrat", "bold")
+
+
+def test_ass_header_names_the_registry_family():
+    ass = srt_to_ass("1\n00:00:01,000 --> 00:00:02,000\nHalo", 1080, 1920,
+                     subtitle_config={"font_family": "Arial", "font_weight": "bold"})
+    assert "Style: Default,Arimo," in ass
+    assert "Arial" not in ass
